@@ -1,0 +1,47 @@
+# protocol_whitelist check against a NETWORK-ENABLED FFmpeg (system libavformat 60.16.100, FFmpeg 6.1)
+# A local TCP listener on 127.0.0.1 counts connection attempts. Source: the program below.
+
+whitelist=none: playlist open=-1094995529, url open=-110, connections=1
+whitelist=file: playlist open=-1094995529, url open=-22, connections=0
+
+---- wl_check.c ----
+/* Checks FFmpeg's protocol_whitelist with a network-enabled FFmpeg build. */
+#include <libavformat/avformat.h>
+#include <arpa/inet.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+static int try_open(const char* path, int whitelist) {
+  AVFormatContext* f = NULL;
+  AVDictionary* o = NULL;
+  if (whitelist) av_dict_set(&o, "protocol_whitelist", "file", 0);
+  av_dict_set(&o, "rw_timeout", "1000000", 0);
+  int r = avformat_open_input(&f, path, NULL, &o);
+  if (r >= 0) { avformat_find_stream_info(f, NULL); avformat_close_input(&f); }
+  av_dict_free(&o);
+  return r;
+}
+int main(void) {
+  int srv = socket(AF_INET, SOCK_STREAM, 0);
+  struct sockaddr_in a = {0};
+  a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  bind(srv, (struct sockaddr*)&a, sizeof a);
+  socklen_t al = sizeof a; getsockname(srv, (struct sockaddr*)&a, &al);
+  listen(srv, 8); fcntl(srv, F_SETFL, O_NONBLOCK);
+  char m3u8[] = "/tmp/jmt_wl_test.m3u8";
+  FILE* f = fopen(m3u8, "w");
+  fprintf(f, "#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nhttp://127.0.0.1:%d/seg.ts\n#EXT-X-ENDLIST\n", ntohs(a.sin_port));
+  fclose(f);
+  char url[64]; snprintf(url, sizeof url, "http://127.0.0.1:%d/x.mp4", ntohs(a.sin_port));
+  for (int wl = 0; wl <= 1; wl++) {
+    int r1 = try_open(m3u8, wl), r2 = try_open(url, wl);
+    int contacted = 0, c;
+    while ((c = accept(srv, NULL, NULL)) >= 0) { contacted++; close(c); }
+    printf("whitelist=%s: playlist open=%d, url open=%d, connections=%d\n", wl ? "file" : "none", r1, r2, contacted);
+  }
+  unlink(m3u8);
+  return 0;
+}

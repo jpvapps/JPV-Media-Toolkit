@@ -1,0 +1,58 @@
+jmt_engine 1.0.0 (libavcodec 62.11.100, libavformat 62.3.100, libavutil 60.8.100)
+{"avcodec": "Lavc62.11.100", "avfilter": "Lavfi11.4.100", "avformat": "Lavf62.3.100", "configuration": "--prefix=/opt/jmtff --enable-shared --disable-static --disable-programs --disable-doc --disable-avdevice --disable-network --enable-avfilter --enable-libopenh264 --enable-libdav1d --enable-libvpx --enable-libmp3lame --enable-libopus", "license": "LGPL version 2.1 or later"}
+## video
+H.264 / AVC|yes|yes|libopenh264
+H.265 / HEVC|yes|no|-
+AV1|yes|no|-
+VP8|yes|yes|libvpx
+VP9|yes|yes|libvpx-vp9
+MPEG-2|yes|yes|mpeg2video
+MPEG-4 Part 2|yes|yes|mpeg4
+Motion JPEG|yes|yes|mjpeg
+WMV (VC-1 / WMV3)|yes|no|-
+WMV2|yes|yes|wmv2
+ProRes|yes|yes|prores_ks
+## audio
+MP3|yes|yes|libmp3lame
+AAC / M4A|yes|yes|aac
+FLAC|yes|yes|flac
+Vorbis (OGG)|yes|yes|vorbis
+Opus|yes|yes|libopus, opus
+ALAC|yes|yes|alac
+WAV (PCM 16-bit)|yes|yes|pcm_s16le
+WAV (PCM 24-bit)|yes|yes|pcm_s24le
+AIFF (PCM)|yes|yes|pcm_s16be
+WMA v2|yes|yes|wmav2
+AC3|yes|yes|ac3
+E-AC3|yes|yes|eac3
+AMR-NB|yes|no|-
+AMR-WB|yes|no|-
+MP2|yes|yes|mp2
+## containers
+MP4|yes|yes
+MOV|yes|yes
+MKV|yes|yes
+WebM|yes|yes
+AVI|yes|yes
+M4V|yes|yes
+MPEG / MPG / VOB (program stream)|yes|yes
+TS / MTS / M2TS (transport stream)|yes|yes
+3GP|yes|yes
+FLV|yes|yes
+WMV / ASF|yes|yes
+Raw H.264|yes|yes
+Raw H.265|yes|yes
+MP3|yes|yes
+WAV|yes|yes
+AAC (ADTS)|yes|yes
+M4A|yes|yes
+FLAC|yes|yes
+OGG|yes|yes
+Opus (Ogg)|yes|yes
+AIFF|yes|yes
+AC3|yes|yes
+E-AC3|yes|yes
+AMR|yes|yes
+WMA (ASF)|yes|yes
+## hw []
+## filters {"acompressor": true, "atadenoise": true, "atempo": true, "fps": true, "gblur": true, "loudnorm": true, "scale": true}

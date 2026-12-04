@@ -1,0 +1,861 @@
+{
+ "checks": [
+  {
+   "check": "FFmpeg build is LGPL: LGPL version 2.1 or later",
+   "group": "capabilities",
+   "ok": true
+  },
+  {
+   "check": "no --enable-gpl in the FFmpeg configuration",
+   "group": "capabilities",
+   "ok": true
+  },
+  {
+   "check": "H.264: decode + OpenH264 encode available",
+   "group": "capabilities",
+   "ok": true
+  },
+  {
+   "check": "libx264 (GPL) is not listed as an encoder",
+   "group": "capabilities",
+   "ok": true
+  },
+  {
+   "check": "HEVC: decode yes, encode no on this host build (no HEVC encoder) - shown as unavailable",
+   "group": "capabilities",
+   "ok": true
+  },
+  {
+   "check": "MP3 encoding (LAME) available",
+   "group": "capabilities",
+   "ok": true
+  },
+  {
+   "check": "WMV/VC-1: decode-only entry not offered for encoding",
+   "group": "capabilities",
+   "ok": true
+  },
+  {
+   "check": "hardware encoders present in the build are tested before being shown as available",
+   "group": "capabilities",
+   "ok": true
+  },
+  {
+   "check": "blur uses the LGPL gblur filter",
+   "group": "capabilities",
+   "ok": true
+  },
+  {
+   "check": "MP4: one video and one audio stream",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "video 1280x720 30 fps",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "location metadata is reported",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "MKV with 2 audio tracks and subtitles",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "rotation metadata 90 degrees detected",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "variable frame rate detected",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "random data is not reported as media",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "MP4 box structure: ftyp at 0, complete moov",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "Insta360 (synthetic): trailer marker recognised, file still readable as MP4, summary says it is not stitched",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "ordinary MP4 is not reported as Insta360",
+   "group": "inspect",
+   "ok": true
+  },
+  {
+   "check": "renamed MP4 (.dat) identified as MP4 by content",
+   "group": "identify",
+   "ok": true
+  },
+  {
+   "check": "file without extension identified as media",
+   "group": "identify",
+   "ok": true
+  },
+  {
+   "check": "wrong extension (.avi on an MP4) reported",
+   "group": "identify",
+   "ok": true
+  },
+  {
+   "check": "gzip data classified as compressed (not encrypted)",
+   "group": "identify",
+   "ok": true
+  },
+  {
+   "check": "random data: 'possibly encrypted' with medium confidence only",
+   "group": "identify",
+   "ok": true
+  },
+  {
+   "check": "OpenSSL Salted__ file recognised as a known encrypted format",
+   "group": "identify",
+   "ok": true
+  },
+  {
+   "check": "AVI recognised",
+   "group": "identify",
+   "ok": true
+  },
+  {
+   "check": "structured non-media binary classified as unknown (not encrypted)",
+   "group": "identify",
+   "ok": true
+  },
+  {
+   "check": "raw H.264 elementary stream recognised",
+   "group": "identify",
+   "ok": true
+  },
+  {
+   "check": "av.mp4 -> mkv: stream copy (no re-encoding), validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.mp4 -> mkv: first 90 decoded frames identical to the original",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.mp4: original checksum unchanged",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.mkv -> mp4: stream copy (no re-encoding), validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.mkv -> mp4: first 90 decoded frames identical to the original",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.mkv: original checksum unchanged",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.mov -> mp4: stream copy (no re-encoding), validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.mov -> mp4: first 90 decoded frames identical to the original",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.mov: original checksum unchanged",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.ts -> mp4: stream copy (no re-encoding), validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.ts -> mp4: first 90 decoded frames identical to the original",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.ts: original checksum unchanged",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "WAV -> MP3 (LAME), validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "MP3 duration 15 s",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "MP3 -> WAV",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "WAV -> AAC (M4A)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "WAV -> FLAC: decoded samples bit-identical (lossless)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "WAV -> Opus",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "extract original AAC without re-encoding",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "extract a time range (5-12 s) to MP3: 7 s",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "extract the second audio track (AC3) by stream index",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "Fix Audio Compatibility: H.264 copied, Vorbis -> AAC in MP4",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "video frames bit-identical after audio-only repair",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "audio and video durations match after the repair",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "720p -> 480p: 854x480",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "OpenH264 (no constant-quality mode) gets the planned bitrate for 'High' at 480p: 1724 kbps (plan 1781)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "9:16 output with 'fit': 360x640, validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "9:16 output with 'fill': 360x640, validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "9:16 output with 'blur': 360x640, validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "9:16 output with 'pad': 360x640, validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "9:16 output with 'stretch': 360x640, validated",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "rotation applied to the pixels: 720x1280, no rotation flag",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "VFR -> CFR 30000/1001 (constant): 30000/1001",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "frame count matches duration x rate (301 vs 300)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "VFR -> CFR 25/1 (constant): 25/1",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "frame count matches duration x rate (251 vs 250)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "VFR -> CFR 24000/1001 (constant): 24000/1001",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "frame count matches duration x rate (241 vs 240)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "unavailable hardware encoder -> software encoder (libopenh264)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "encoder failing mid-stream (simulated): restarted in software, complete 120-frame output",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "batch of 3 with a non-media item: 2 converted, 1 failed, the rest continued",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "copying H.264 into WebM refused with an explanation: The webm container cannot hold h264 video, so it must be re-encoded (choose a video codec).",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "automatic mode explains why re-encoding is necessary for WebM",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "unavailable encoder (HEVC on this build) reported, no output",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "no partial file left after the failure",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "trim without re-encoding: starts at the keyframe 2.770000 s before 4.5 s (user told), ends at 10 s",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "metadata edited into a new MP3 (title, artist)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "album artwork added",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "audio untouched (stream copy) while editing metadata",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "Remove Private Metadata: location removed, title kept",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "audio delayed by 500 ms (click 2.000062 -> 2.500062 s)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "audio advanced by 300 ms (click at 1.700063 s)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "lossless offset (audio copied, timestamps shifted 250 ms)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "drift correction: tempo x1.02 -> 14.719000 s, pitch kept (atempo)",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "5-second preview section encoded with the export settings",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "VP9 two-pass target 0.8 MB: 778237 bytes",
+   "group": "convert",
+   "ok": true
+  },
+  {
+   "check": "av.mp4 target 2 MB (balanced): 1951348 bytes, 1 attempt(s), 640x360, quality 'acceptable'",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "av2: full duration kept, every frame decodes, audio present",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "av.mp4 target 1 MB (size): 964517 bytes, 1 attempt(s), 426x240, quality 'acceptable'",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "av1: full duration kept, every frame decodes, audio present",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "dance3min.mp4 target 10 MB (balanced): 9883746 bytes, 1 attempt(s), 426x240, quality 'good'",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "d10: full duration kept, every frame decodes, audio present",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "dance3min.mp4 target 20 MB (audio): 19689796 bytes, 1 attempt(s), 640x360, quality 'acceptable'",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "d20: full duration kept, every frame decodes, audio present",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "priority 'Better audio' keeps at least 64 kbps for the music",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "0.5 MB for 3 minutes refused as unrealistic, with a recommendation",
+   "group": "compress",
+   "ok": true
+  },
+  {
+   "check": "damaged header: strategy 'header' (The start of the file, including the header of the index box, is damaged, but the index contents survive: the headers can be rebuilt without touching the media data.)",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "header rebuilt, validated, original unchanged",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "repaired file: all 600 frames identical to the undamaged original",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "verified working copy: copy identical to the original (SHA-256), repair made from the copy, original unchanged",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-bframes: no index -> reference video requested",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-bframes: without a reference the repair stops and asks for one",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-bframes: reconstructed with the reference - 503 frames (16.8 of 24.0 s, cut at 70 %), audio 16.7 s",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-bframes: every recovered frame is bit-identical to an original frame, in order (503 frames compared)",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-bframes: at least 90 % of the frames before the cut recovered",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-bframes: audio recovered",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-bframes: damaged file and reference unchanged",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-baseline-like: no index -> reference video requested",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-baseline-like: without a reference the repair stops and asks for one",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-baseline-like: reconstructed with the reference - 325 frames (10.8 of 20.0 s, cut at 55 %), audio 10.9 s",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-baseline-like: every recovered frame is bit-identical to an original frame, in order (325 frames compared)",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-baseline-like: at least 90 % of the frames before the cut recovered",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-baseline-like: audio recovered",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "h264-baseline-like: damaged file and reference unchanged",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "hevc: no index -> reference video requested",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "hevc: without a reference the repair stops and asks for one",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "hevc: reconstructed with the reference - 380 frames (12.7 of 16.0 s, cut at 80 %), audio 12.6 s",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "hevc: every recovered frame is bit-identical to an original frame, in order (380 frames compared)",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "hevc: at least 90 % of the frames before the cut recovered",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "hevc: audio recovered",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "hevc: damaged file and reference unchanged",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "reference from another camera rejected, nothing saved: Reconstruction supports H.264 and H.265 recordings; the reference uses mpeg4.",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "truncated MP4: health check reports repair-possible",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "truncated MP4 salvaged: 361 frames, identical to the original",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "damaged MOV: health check finds the damage (playable-with-warnings)",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "damaged MOV: damaged section cut out to the next keyframe, output decodes without errors",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "frames before the damage identical to the original",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "AVI with missing index: rebuilt AVI has an index again",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "AVI frames identical to the original",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "damaged + truncated MKV: readable clusters recovered (533 frames), output decodes",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "MKV frames before the damage identical",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "WAV with wrong sizes: header rebuilt, samples bit-identical",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "WAV with a destroyed header: rebuilt from the stated format, samples bit-identical",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "MP3 with 3 corrupted sections: damaged frames removed, output decodes without errors",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "MP3 duration 14.592000 s (original 15 s; only the damaged frames are missing)",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "raw H.264 wrapped into MP4 at 30 fps (20 s)",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "raw stream: all frames identical",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "partially readable file: 2 readable segments, audio, 9 frames exported",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "unavailable section reported ([{\"from\":10.154667,\"to\":14.088000333333333}])",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "every exported segment decodes without errors (nothing invented for the gap)",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "Video Decoder: container / video / audio reported separately",
+   "group": "repair",
+   "ok": true
+  },
+  {
+   "check": "XOR-obfuscated header detected (Obfuscated media: the header is hidden by a simple XOR transform (MP4 video (brand 'isom')).)",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "header transform reversed: restored file byte-identical to the original (SHA-256)",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "whole-file 4-byte XOR: obfuscated-media",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "whole-file repeating key reversed: byte-identical",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "known original + protected copy: 'only the first 1024 bytes differ'",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "known pair: repeating 4-byte key found",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "known pair with real AES-CTR: 'non-repeating' (real encryption, key needed)",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "OpenSSL AES-256-CBC with the correct password: byte-identical original",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "wrong password rejected safely, nothing saved: The padding at the end is not valid: the key, IV, mode or offset does not match this file.",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "AES-128-CTR with the user's key and IV: byte-identical original",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "wrong AES key rejected, nothing saved",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "no password or key in any result",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "redactSecrets hides password and key",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "random data: no transform 'found' (no false recovery)",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "camera file with the first 64 KB scrambled: media structures (intact index) found after the damaged start (damaged-media)",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "index destroyed as well: reported without certainty ('possibly-encrypted', not proof of encryption)",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "multi-file investigation with comparison and known-pair analysis",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "original unchanged after all encrypted-file operations",
+   "group": "encrypted",
+   "ok": true
+  },
+  {
+   "check": "playlists / lists pointing to network addresses are refused and no connection is made (offline by design)",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "successful, failed and cancelled conversion ran",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "cancelled: no output and no partial file left",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "compression, repair, metadata edit, recovery ran",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "original SHA-256 unchanged after conversion, failure, cancel, compression, repair, metadata, recovery",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "existing output refused (never overwritten)",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "output = input refused",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "collision-safe naming: safety_ok_01.mkv",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "process killed mid-conversion: no final output (only a .part), original unchanged",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "the interrupted .part file is recognisable as unfinished (removed at the next run)",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "restarting the job replaces the stale .part and completes",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "storage full: refused or failed cleanly (Not enough free space in the output folder (about 32 MB needed).), no partial file, original unchanged",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "disk full during writing: failed cleanly (Writing the output failed (No space left on device). The disk may be full.), partial file removed, original unchanged",
+   "group": "safety",
+   "ok": true
+  },
+  {
+   "check": "Unicode / accented / spaced file names work for input and output",
+   "group": "safety",
+   "ok": true
+  }
+ ],
+ "failed": 0,
+ "passed": 171
+}

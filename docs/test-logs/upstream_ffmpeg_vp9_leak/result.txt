@@ -1,0 +1,6 @@
+# FFmpeg 8.0 (LGPL host build, /opt/jmtff) - ffmpeg_only_decode.c on damaged_synthetic.webm
+## stream 0, threads=1
+stream 0: vp9 (threads 1)
+SUMMARY: AddressSanitizer: 86714 byte(s) leaked in 3 allocation(s).
+## stream 1, threads=1
+stream 1: opus (threads 1)

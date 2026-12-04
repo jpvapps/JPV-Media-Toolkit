@@ -1,0 +1,136 @@
+{
+ "checks": [
+  {
+   "check": "30 min high-motion at 40 MB: 39026521 bytes (97.6 %), 426x240, 2 attempt(s), quality 'very low', 256 s",
+   "group": "compress-long",
+   "ok": true
+  },
+  {
+   "check": "40 MB: full 30 minutes, every frame decoded, audio present",
+   "details": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "bytes": 68511976,
+      "height": 240,
+      "videoKbps": 120
+     },
+     {
+      "attempt": 2,
+      "bytes": 39026521,
+      "height": 240,
+      "videoKbps": 120
+     }
+    ],
+    "bytes": 39026521,
+    "height": 240,
+    "notes": [
+     "The encoder could not reach the size at the smallest resolution; for attempt 2 it may skip frames in the most complex moments (motion becomes less smooth there). Allowing frame-rate reduction gives more even motion."
+    ],
+    "plan": {
+     "analysis": {
+      "brightness": 0.5032145152505446,
+      "lowLight": false,
+      "meanDifference": 0.02602813180827887,
+      "motion": 0.6507032952069718,
+      "motionLabel": "medium",
+      "ok": true,
+      "pairs": 10
+     },
+     "audioKbps": 48,
+     "bpp": 0.039269784964933635,
+     "estimatedBytes": 40000000,
+     "expectedQuality": "very low",
+     "feasible": true,
+     "fps": 30.0,
+     "gopSeconds": 2.0,
+     "height": 240,
+     "mode": "targetSize",
+     "note": "Sizes are estimates; the measured size is shown after processing.",
+     "rateControl": "abr",
+     "recommendations": [
+      "HEVC (H.265) keeps more detail at this size if the receiving device supports it."
+     ],
+     "totalKbps": 168.44828444444445,
+     "videoKbps": 120,
+     "warnings": [
+      "Expect visible compression (blocking or blur in fast movement) at 120 kbps."
+     ],
+     "width": 426
+    },
+    "seconds": 256.3072399630005,
+    "videoFrames": 17961,
+    "width": 426
+   },
+   "group": "compress-long",
+   "ok": true
+  },
+  {
+   "check": "30 min high-motion at 50 MB: 49161306 bytes (98.3 %), 426x240, 2 attempt(s), quality 'low', 268 s",
+   "group": "compress-long",
+   "ok": true
+  },
+  {
+   "check": "50 MB: full 30 minutes, every frame decoded, audio present",
+   "details": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "bytes": 67249886,
+      "height": 240,
+      "videoKbps": 164
+     },
+     {
+      "attempt": 2,
+      "bytes": 49161306,
+      "height": 240,
+      "videoKbps": 164
+     }
+    ],
+    "bytes": 49161306,
+    "height": 240,
+    "notes": [
+     "The encoder could not reach the size at the smallest resolution; for attempt 2 it may skip frames in the most complex moments (motion becomes less smooth there). Allowing frame-rate reduction gives more even motion."
+    ],
+    "plan": {
+     "analysis": {
+      "brightness": 0.5032145152505446,
+      "lowLight": false,
+      "meanDifference": 0.02602813180827887,
+      "motion": 0.6507032952069718,
+      "motionLabel": "medium",
+      "ok": true,
+      "pairs": 10
+     },
+     "audioKbps": 48,
+     "bpp": 0.053542665043760505,
+     "estimatedBytes": 50000000,
+     "expectedQuality": "low",
+     "feasible": true,
+     "fps": 30.0,
+     "gopSeconds": 2.0,
+     "height": 240,
+     "mode": "targetSize",
+     "note": "Sizes are estimates; the measured size is shown after processing.",
+     "rateControl": "abr",
+     "recommendations": [
+      "HEVC (H.265) keeps more detail at this size if the receiving device supports it."
+     ],
+     "totalKbps": 212.22606222222223,
+     "videoKbps": 164,
+     "warnings": [
+      "Expect visible compression (blocking or blur in fast movement) at 164 kbps."
+     ],
+     "width": 426
+    },
+    "seconds": 267.9301524720004,
+    "videoFrames": 29496,
+    "width": 426
+   },
+   "group": "compress-long",
+   "ok": true
+  }
+ ],
+ "failed": 0,
+ "passed": 4
+}

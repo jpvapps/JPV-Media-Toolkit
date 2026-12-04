@@ -1,0 +1,30 @@
+name: jmt_engine
+description: Native multimedia engine of JPV Media Toolkit (C++ / FFmpeg LGPL via dart:ffi) - conversion, compression, inspection, identification, repair, recovery and authorised decryption. Reuses the FFmpeg integration and preview player of JPV Video Editor 1.1.0.
+version: 1.0.0
+publish_to: 'none'
+
+environment:
+  sdk: '>=3.7.0 <4.0.0'
+  flutter: '>=3.41.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ffi: ^2.1.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        # The Kotlin plugin class only loads libjmt_engine.so early so that
+        # JNI_OnLoad can hand the Java VM to FFmpeg (needed for MediaCodec).
+        package: com.jpvapps.jmt_engine
+        pluginClass: JmtEnginePlugin
+        ffiPlugin: true
+      windows:
+        ffiPlugin: true

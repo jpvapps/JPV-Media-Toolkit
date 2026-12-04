@@ -1,0 +1,69 @@
+{
+ "checks": [
+  {
+   "check": "30 min high-motion at 100 MB: 99004303 bytes (99.0 %), 426x240, 1 attempt(s), quality 'good', 241 s",
+   "group": "compress-long",
+   "ok": true
+  },
+  {
+   "check": "100 MB: full 30 minutes, every frame decoded, audio present",
+   "details": {
+    "attempts": [
+     {
+      "attempt": 1,
+      "bytes": 99004303,
+      "height": 240,
+      "videoKbps": 367
+     }
+    ],
+    "bytes": 99004303,
+    "height": 240,
+    "notes": [],
+    "plan": {
+     "analysis": {
+      "brightness": 0.5032145152505446,
+      "lowLight": false,
+      "meanDifference": 0.02602813180827887,
+      "motion": 0.6507032952069718,
+      "motionLabel": "medium",
+      "ok": true,
+      "pairs": 10
+     },
+     "audioKbps": 64,
+     "bpp": 0.11969058134817133,
+     "estimatedBytes": 100000000,
+     "expectedQuality": "good",
+     "feasible": true,
+     "fps": 30.0,
+     "gopSeconds": 2.0,
+     "height": 240,
+     "mode": "targetSize",
+     "note": "Sizes are estimates; the measured size is shown after processing.",
+     "rateControl": "abr",
+     "recommendations": [],
+     "totalKbps": 431.1149511111111,
+     "videoKbps": 367,
+     "warnings": [],
+     "width": 426
+    },
+    "seconds": 241.35672261700006,
+    "videoFrames": 54000,
+    "width": 426
+   },
+   "group": "compress-long",
+   "ok": true
+  },
+  {
+   "check": "30 min at 20 MB: reported as unrealistic (A 20 MB limit for 30 min leaves about 48 kbps for the picture - too little for a watchable video.)",
+   "group": "compress-long",
+   "ok": true
+  },
+  {
+   "check": "30 min at 10 MB: reported as unrealistic (A 10 MB limit for 30 min leaves about 5 kbps for the picture - too little for a watchable video.)",
+   "group": "compress-long",
+   "ok": true
+  }
+ ],
+ "failed": 0,
+ "passed": 4
+}
