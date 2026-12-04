@@ -415,6 +415,7 @@ struct Sample {
   int64_t off = 0, size = 0;
   bool key = false;
   bool viaSearch = false;  // found by searching after non-video bytes (not by following the previous frame)
+  bool reference = false;  // H.264 nal_ref_idc of the first VCL NAL
 };
 struct Chunk {
   int64_t off = 0, size = 0;
@@ -675,7 +676,7 @@ json runReconstruct(Job& job, const json& req) {
     static const bool dbg = std::getenv("JMT_DEBUG_RECON") != nullptr;
     if (dbg) std::fprintf(stderr, "at %lld: %s fn=%d key=%d len=%lld\n", (long long)pos, au.end > 0 ? "AU" : "--", au.frameNum, au.key, (long long)(au.end - pos));
     if (au.end > 0) {
-      samples.push_back({pos, au.end - pos, au.key, searched});
+      samples.push_back({pos, au.end - pos, au.key, searched, au.ref});
       searched = false;
       sc.accept(au);
       pos = au.end;
@@ -689,7 +690,7 @@ json runReconstruct(Job& job, const json& req) {
         q = q2;
         if (q == pos) {
           auto au2 = sc.parseAU(pos, dataEnd, false);
-          samples.push_back({pos, au2.end - pos, au2.key, true});
+          samples.push_back({pos, au2.end - pos, au2.key, true, au2.ref});
           sc.accept(au2);
           pos = au2.end;
           continue;
@@ -823,6 +824,25 @@ json runReconstruct(Job& job, const json& req) {
       ++dropped;
     } else {
       ++bogus;
+    }
+  }
+  // A failed sample in the final H.264 B-frame GOP cannot be proven to
+  // be harmless audio merely because no later sample reports an error.
+  // A future reference may have been decoded before the missing B picture;
+  // roll back its incomplete dependency group conservatively.
+  if (!cfg.hevc && (R.hasB || !std::is_sorted(orderB.begin(), orderB.end())) && !samples.empty()) {
+    size_t lastKey = 0;
+    for (size_t i = 0; i < samples.size(); ++i) if (samples[i].key) lastKey = i;
+    for (size_t i = lastKey; i < samples.size(); ++i) {
+      if (!badA[i] && keep[i]) continue;
+      size_t cut = i;
+      while (cut > lastKey && !samples[cut - 1].reference) --cut;
+      if (cut > lastKey) --cut;
+      for (size_t j = cut; j < samples.size(); ++j) {
+        if (keep[j]) { keep[j] = false; ++dropped; }
+      }
+      notes.push_back("Incomplete terminal B-frame dependency group left out rather than risk concealed pictures.");
+      break;
     }
   }
   if (dropped) notes.push_back(std::to_string(dropped) + " frame(s) that did not decode cleanly (damaged or cut off) were left out, up to the next keyframe.");

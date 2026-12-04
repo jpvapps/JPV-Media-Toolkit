@@ -62,6 +62,7 @@ std::set<int64_t> damagedVideoPackets(Job& job, const std::string& in, const std
   std::vector<bool> key;
   std::vector<bool> bad;
   std::vector<bool> seen;
+  std::vector<int64_t> pts;
   int64_t n = 0;
   double dur = ic->duration > 0 ? ic->duration / (double)AV_TIME_BASE : 0;
   auto drain = [&] {
@@ -92,6 +93,7 @@ std::set<int64_t> damagedVideoPackets(Job& job, const std::string& in, const std
     key.push_back(pk->flags & AV_PKT_FLAG_KEY);
     bad.push_back((pk->flags & AV_PKT_FLAG_CORRUPT) != 0);
     seen.push_back(false);
+    pts.push_back(pk->pts);
     double t = pk->dts != AV_NOPTS_VALUE ? pk->dts * av_q2d(ic->streams[vIn]->time_base) : 0;
     av_buffer_unref(&pk->opaque_ref);
     pk->opaque_ref = av_buffer_alloc(sizeof(n));
@@ -116,6 +118,28 @@ std::set<int64_t> damagedVideoPackets(Job& job, const std::string& in, const std
   // the first decodable keyframe starts the output; pictures never returned are unusable
   for (int64_t i = 0; i < n; ++i)
     if (!seen[i] && (key[i] || dCodecIsInterframe)) bad[i] = true;
+  // An interrupted decode-order tail can contain a future reference picture
+  // before a missing B picture. Keeping that reference alone creates a hole
+  // in the display-order prefix. For a physically truncated MP4, drop the
+  // incomplete terminal dependency group, not the preceding complete GOP.
+  if (dCodecIsInterframe) {
+    const auto layout = parseMp4(in, false);
+    bool truncatedMdat = false;
+    for (const auto& b : layout.top)
+      if (b.type == "mdat" && b.truncated) truncatedMdat = true;
+    if (truncatedMdat) {
+      int64_t lastKey = 0;
+      for (int64_t i = 0; i < n; ++i) if (key[i]) lastKey = i;
+      for (int64_t i = lastKey; i < n; ++i) {
+        if (!bad[i] || pts[i] == AV_NOPTS_VALUE) continue;
+        int64_t cut = i;
+        for (int64_t j = lastKey; j < i; ++j)
+          if (pts[j] != AV_NOPTS_VALUE && pts[j] >= pts[i]) cut = std::min(cut, j);
+        for (int64_t j = cut; j < n; ++j) bad[j] = true;
+        break;
+      }
+    }
+  }
   for (int64_t i = 0; i < n; ++i) {
     if (!bad[i]) continue;
     int64_t k = i;

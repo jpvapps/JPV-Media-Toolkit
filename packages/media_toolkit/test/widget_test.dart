@@ -16,14 +16,21 @@ void main() {
   late MediaToolkit tk;
   late FakeEngine eng;
 
-  setUp(() {
-    tmp = Directory.systemTemp.createTempSync('jmt_widget_');
-    eng = FakeEngine();
-    tk = MediaToolkit.create(dataDir: '${tmp.path}/data', engine: eng);
-  });
-  tearDown(() {
-    tmp.deleteSync(recursive: true);
-  });
+  // Construct the toolkit inside the widget test's FakeAsync zone. In
+  // particular, JsonFileStore's initial Future must belong to the same zone
+  // as its later flushes; constructing it in setUp can strand the await.
+  void toolkitTest(String name, Future<void> Function(WidgetTester) body) {
+    testWidgets(name, (t) async {
+      tmp = Directory.systemTemp.createTempSync('jmt_widget_');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      eng = FakeEngine();
+      tk = MediaToolkit.create(dataDir: '${tmp.path}/data', engine: eng);
+      await body(t);
+      await t.pumpWidget(const SizedBox.shrink());
+      await tk.flush();
+      await t.pump();
+    });
+  }
 
   Future<void> pumpApp(WidgetTester t) async {
     t.view.physicalSize = const Size(1400, 1000);
@@ -33,7 +40,7 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('dashboard shows every module and Simple Mode tasks', (t) async {
+  toolkitTest('dashboard shows every module and Simple Mode tasks', (t) async {
     await pumpApp(t);
     for (final m in ToolModule.values) {
       expect(find.byKey(Key('module-${m.name}')), findsOneWidget, reason: m.title);
@@ -43,7 +50,7 @@ void main() {
     }
   });
 
-  testWidgets('navigation: open a module and go back', (t) async {
+  toolkitTest('navigation: open a module and go back', (t) async {
     await pumpApp(t);
     await t.tap(find.byKey(const Key('module-inspector')));
     await t.pumpAndSettle();
@@ -53,7 +60,7 @@ void main() {
     expect(find.text('What would you like to do?'), findsOneWidget);
   });
 
-  testWidgets('switching Simple / Advanced keeps selected files and options', (t) async {
+  toolkitTest('switching Simple / Advanced keeps selected files and options', (t) async {
     final f = (File('${tmp.path}/clip.mp4')..writeAsStringSync('x')).path;
     await pumpApp(t);
     await t.tap(find.byKey(const Key('module-videoConverter')));
@@ -72,7 +79,7 @@ void main() {
     await tk.flush();
   });
 
-  testWidgets('dropped / shared files with no tool open offer actions', (t) async {
+  toolkitTest('dropped / shared files with no tool open offer actions', (t) async {
     final f = (File('${tmp.path}/shared.mp4')..writeAsStringSync('x')).path;
     await pumpApp(t);
     tk.incomingFiles.value = [f];
@@ -85,7 +92,7 @@ void main() {
     expect(find.text('shared.mp4'), findsOneWidget);
   });
 
-  testWidgets('number field: select-all on focus, typing, decimals, negatives, Escape, arrows', (t) async {
+  toolkitTest('number field: select-all on focus, typing, decimals, negatives, Escape, arrows', (t) async {
     double value = 50;
     await t.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -118,7 +125,7 @@ void main() {
     expect(value, -2);
   });
 
-  testWidgets('number field keeps its controller and focus while the parent rebuilds', (t) async {
+  toolkitTest('number field keeps its controller and focus while the parent rebuilds', (t) async {
     double value = 10;
     late StateSetter setOuter;
     await t.pumpWidget(MaterialApp(
@@ -141,7 +148,7 @@ void main() {
     expect(t.widget<TextField>(field).focusNode!.hasFocus, isTrue);
   });
 
-  testWidgets('app shortcuts do not fire while typing in a text field', (t) async {
+  toolkitTest('app shortcuts do not fire while typing in a text field', (t) async {
     await pumpApp(t);
     await t.tap(find.byKey(const Key('module-history')));
     await t.pumpAndSettle();
@@ -157,7 +164,7 @@ void main() {
     expect(find.text('Processing History'), findsWidgets, reason: 'Escape did not leave the page while typing');
   });
 
-  testWidgets('queue controls: pause / resume, progress, cancel, retry', (t) async {
+  toolkitTest('queue controls: pause / resume, progress, cancel, retry', (t) async {
     eng.steps = 50;
     final f = (File('${tmp.path}/a.mp4')..writeAsStringSync('a')).path;
     tk.queue.pause();
@@ -174,13 +181,15 @@ void main() {
     await t.pump(const Duration(milliseconds: 600));
     expect(it.status, JobStatus.cancelled);
     tk.queue.retry(it.id);
-    await t.pump(const Duration(seconds: 15));
+    for (var i = 0; i < 80 && !it.finished; i++) {
+      await t.pump(const Duration(milliseconds: 250));
+    }
     expect(it.status, JobStatus.done);
     await t.pumpAndSettle();
     await tk.flush();
   });
 
-  testWidgets('history lists results and errors; removing keeps files', (t) async {
+  toolkitTest('history lists results and errors; removing keeps files', (t) async {
     eng.failInputs.add('${tmp.path}/bad.mp4');
     final good = (File('${tmp.path}/good.mp4')..writeAsStringSync('g')).path;
     final bad = (File('${tmp.path}/bad.mp4')..writeAsStringSync('b')).path;
@@ -207,7 +216,7 @@ void main() {
     await tk.flush();
   });
 
-  testWidgets('settings are live-saved and survive a restart', (t) async {
+  toolkitTest('settings are live-saved and survive a restart', (t) async {
     await pumpApp(t);
     await t.tap(find.byKey(const Key('mode-switch')));
     await t.pumpAndSettle();
@@ -217,7 +226,7 @@ void main() {
     expect(again.settings.advancedMode, isTrue);
   });
 
-  testWidgets('About page shows the required identity', (t) async {
+  toolkitTest('About page shows the required identity', (t) async {
     await pumpApp(t);
     await t.tap(find.byTooltip('About (F1)'));
     await t.pumpAndSettle();

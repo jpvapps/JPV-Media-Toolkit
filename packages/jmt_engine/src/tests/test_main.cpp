@@ -667,10 +667,12 @@ static void testRepair() {
     // (pictures whose data lay beyond the cut cannot exist; nothing else may differ)
     size_t k = 0;
     bool prefix = !rec2.empty();
-    for (auto& h : rec2) {
+    for (size_t recoveredIndex = 0; recoveredIndex < rec2.size(); ++recoveredIndex) {
+      const auto& h = rec2[recoveredIndex];
+      const size_t expectedFrom = k;
       while (k < origH.size() && origH[k] != h) ++k;
       if (k == origH.size()) {
-        std::fprintf(stderr, "[FRAME DIAGNOSTIC] %s: no ordered original match for recovered luma hash %s\n", tag.c_str(), h.c_str());
+        std::fprintf(stderr, "[FRAME DIAGNOSTIC] %s: no ordered original match at recovered frame %zu (original search from %zu), luma hash %s\n", tag.c_str(), recoveredIndex, expectedFrom, h.c_str());
         prefix = false;
         break;
       }

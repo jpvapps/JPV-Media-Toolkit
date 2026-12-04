@@ -253,6 +253,11 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > app/android/app/release.jks
           echo "$KEY_PROPERTIES" > app/android/key.properties
+      - name: Configure Maven Central mirror for Android CI
+        run: |
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cp scripts/maven-central-mirror.init.gradle "$init_dir/jpv-central-mirror.gradle"
       - name: Build APKs + AAB (checks libraries, 16 KB alignment, no INTERNET permission)
         run: JMT_FFMPEG_ANDROID="$PWD/build/ffmpeg-android" SKIP_TESTS=1 bash scripts/build_android.sh 2>&1 | tee android-build.log
       - uses: actions/upload-artifact@v4

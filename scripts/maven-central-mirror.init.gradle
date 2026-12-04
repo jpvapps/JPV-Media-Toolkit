@@ -1,0 +1,18 @@
+// CI-only repository configuration. Google Cloud's public Maven Central
+// mirror serves the same Maven coordinates over HTTPS. Keep Gradle Plugin
+// Portal and Google Maven available for their own artifacts; do not alter
+// dependency versions or disable Gradle verification.
+def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+gradle.beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { name = 'JpvCentralMirror'; url = centralMirror }
+        gradlePluginPortal()
+    }
+}
+
+gradle.beforeProject { project ->
+    project.buildscript.repositories {
+        maven { name = 'JpvCentralMirror'; url = centralMirror }
+    }
+}
