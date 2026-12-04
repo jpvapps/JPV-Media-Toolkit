@@ -13,7 +13,7 @@
 # Every `run:` uses bash -eo pipefail (GitHub default for shell: bash, set
 # explicitly below), so a failing command piped into `tee` still fails the job.
 #
-# Pinned inputs: Flutter 3.50.1, NDK r28 (28.2.13676358), JDK 17, FFmpeg n8.0
+# Pinned inputs: Flutter 3.50.1, NDK r28 (28.2.13676358), JDK 21 (Android CI), FFmpeg n8.0
 # (host and Android builds), OpenH264 v2.6.0, dav1d 1.5.1, libvpx v1.15.2,
 # Opus v1.5.2, LAME 3.100 (SHA-256 checked). Windows FFmpeg (BtbN LGPL shared):
 # set the repository variables JMT_FFMPEG_WIN_TAG / _ASSET / _SHA256 to pin it.
@@ -236,13 +236,18 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: Select JDK 21 for Flutter and verify Java runtime
+        run: |
+          flutter config --jdk-dir="$JAVA_HOME"
+          java -version
+          flutter doctor -v
       - name: NDK
         run: bash scripts/install_ndk_ci.sh 2>&1 | tee ndk-android-install.log
       - uses: actions/download-artifact@v4
