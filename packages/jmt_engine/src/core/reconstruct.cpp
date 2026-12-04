@@ -634,7 +634,22 @@ class Scanner {
           if (!(t == 1 || t == 5 || t == 6 || t == 7 || t == 8 || t == 9)) continue;
         }
         AU au = parseAU(base + (int64_t)i, limit, strict);
-        if (au.end > 0) return base + (int64_t)i;
+        if (au.end > 0) {
+          const int64_t candidate = base + (int64_t)i;
+          // Audio bytes can form a plausible non-IDR length/header immediately
+          // before a genuine IDR. Prefer the overlapping, fully parsed IDR
+          // over that candidate, or its declared length can swallow the IDR.
+          // Limit this to overlapping length prefixes, not a distant keyframe.
+          if (!c_.hevc && !au.key) {
+            for (int shift = 1; shift < c_.nalLen; ++shift) {
+              const int64_t next = candidate + shift;
+              if (next >= stop || next >= au.end) break;
+              const AU key = parseAU(next, limit, strict);
+              if (key.end > au.end && key.key && key.frameNum == 0) return next;
+            }
+          }
+          return candidate;
+        }
       }
     }
     return -1;
@@ -686,6 +701,24 @@ struct AudioOut {
 }  // namespace
 
 #ifdef JMT_TEST_INTERNALS
+// Exact synthetic CI failure: avcC followed by three audio bytes and an IDR.
+json testH264OverlappingIdr(const std::string& fixture) {
+  FileReader reader(fixture);
+  constexpr int64_t configSize = 45;
+  auto config = reader.bytes(0, configSize);
+  VideoCfg cfg;
+  if (config.size() != configSize || !parseAvcC(config.data(), config.size(), cfg))
+    return {{"ok", false}, {"error", "Invalid overlapping IDR fixture"}};
+  cfg.singleSliceReference = true;
+  Scanner scanner(reader, cfg, 4 << 20);
+  scanner.havePrev_ = true;
+  scanner.prevFrameNum_ = 11;
+  scanner.prevRef_ = true;
+  const auto pos = scanner.findNext(configSize, reader.size(), true, 1 << 20);
+  const auto au = pos >= 0 ? scanner.parseAU(pos, reader.size(), true) : Scanner::AU{};
+  return {{"ok", pos == configSize + 3 && au.key && au.end == reader.size()},
+          {"expectedStart", configSize + 3}, {"actualStart", pos}, {"actualEnd", au.end}};
+}
 // Regression: append a structurally valid continuation slice from a different
 // picture to a genuine access unit. It must not enlarge the first picture.
 // This models an accidental slice-like sequence in bytes between MP4 samples.

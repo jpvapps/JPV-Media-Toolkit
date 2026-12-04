@@ -653,6 +653,10 @@ static void testRepair() {
     json r = testH264ForeignSliceBoundary(fx("phone_a.mp4"), out("foreign_slice_regression.bin"));
     CHECK(r.value("ok", false), "H.264 scanner rejects a foreign continuation slice: " + r.dump());
   }
+  {
+    json r = testH264OverlappingIdr(fx("h264_overlapping_idr.bin"));
+    CHECK(r.value("ok", false), "H.264 scanner preserves genuine IDR overlapping a false audio-derived header: " + r.dump());
+  }
   // --- interrupted recording (moov missing), H.264 with B-frames
   auto interrupted = [&](const std::string& src, const std::string& ref, double cut, const std::string& tag) {
     std::string d = out("interrupted_" + tag + ".mp4");

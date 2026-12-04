@@ -57,6 +57,7 @@ FIX_ARGS=()
 [[ "$MODE" == "--long" ]] && FIX_ARGS+=(--long)
 bash "$ROOT/scripts/make_fixtures.sh" "$FIX" "${FIX_ARGS[@]}"
 cp "$SRC/tests/fixtures/regression_case_180_click.mp4" "$FIX/regression_case_180_click.mp4"
+cp "$SRC/tests/fixtures/h264_overlapping_idr.bin" "$FIX/h264_overlapping_idr.bin"
 case "$MODE" in
   --asan)
     fuzz_status=0
