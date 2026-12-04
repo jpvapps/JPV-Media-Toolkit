@@ -22,7 +22,6 @@ void main() {
     tk = MediaToolkit.create(dataDir: '${tmp.path}/data', engine: eng);
   });
   tearDown(() {
-    tk.queue.pause();
     tmp.deleteSync(recursive: true);
   });
 
@@ -70,6 +69,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('clip.mp4'), findsOneWidget);
     expect(find.text('Pixel format'), findsNothing);
+    await tk.flush();
   });
 
   testWidgets('dropped / shared files with no tool open offer actions', (t) async {
@@ -177,6 +177,7 @@ void main() {
     await t.pump(const Duration(seconds: 15));
     expect(it.status, JobStatus.done);
     await t.pumpAndSettle();
+    await tk.flush();
   });
 
   testWidgets('history lists results and errors; removing keeps files', (t) async {
@@ -185,11 +186,13 @@ void main() {
     final bad = (File('${tmp.path}/bad.mp4')..writeAsStringSync('b')).path;
     final a = tk.convertToCompatibleMp4(good);
     tk.convertToCompatibleMp4(bad);
-    await t.runAsync(() async {
-      while (tk.queue.pendingCount > 0 || tk.queue.busy) {
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-    });
+    // The queue polling timers belong to the widget test fake clock.
+    // Advance that clock rather than waiting in a real-clock runAsync zone.
+    for (var i = 0; i < 80 && (tk.queue.pendingCount > 0 || tk.queue.busy); i++) {
+      await t.pump(const Duration(milliseconds: 250));
+    }
+    expect(tk.queue.pendingCount, 0);
+    expect(tk.queue.busy, isFalse);
     await pumpApp(t);
     await t.tap(find.byKey(const Key('module-history')));
     await t.pumpAndSettle();
@@ -201,6 +204,7 @@ void main() {
     tk.history.remove(tk.history.entries.firstWhere((e) => e.ok).id);
     await t.pumpAndSettle();
     expect(File(a.output).existsSync(), isTrue, reason: 'history removal never deletes media');
+    await tk.flush();
   });
 
   testWidgets('settings are live-saved and survive a restart', (t) async {
@@ -208,7 +212,7 @@ void main() {
     await t.tap(find.byKey(const Key('mode-switch')));
     await t.pumpAndSettle();
     expect(tk.settings.advancedMode, isTrue);
-    await t.runAsync(() => tk.flush());
+    await tk.flush();
     final again = MediaToolkit.create(dataDir: '${tmp.path}/data', engine: FakeEngine());
     expect(again.settings.advancedMode, isTrue);
   });

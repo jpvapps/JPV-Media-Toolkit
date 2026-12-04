@@ -28,16 +28,37 @@ sed -i.bak 's/android:label="jpv_media_toolkit"/android:label="JPV Media Toolkit
 flutter pub get
 if [[ "${SKIP_TESTS:-0}" != "1" ]]; then (cd "$ROOT/packages/media_toolkit" && flutter pub get && flutter test); fi
 
+# Flutter's own retry delay can be too short for Maven rate limiting.
+flutter_build_retry() {
+  local log status attempt delay
+  log="$(mktemp)"
+  for attempt in 1 2 3 4; do
+    if flutter build "$@" 2>&1 | tee "$log"; then
+      rm -f "$log"
+      return 0
+    else
+      status=$?
+    fi
+    if [[ "$attempt" == 4 ]] || ! grep -Eiq '429|Too Many Requests|Gradle threw an error while downloading artifacts|Connection reset|Read timed out|503 Service Unavailable' "$log"; then
+      rm -f "$log"
+      return "$status"
+    fi
+    delay=$((30 * attempt))
+    echo "Transient dependency download error; retrying in ${delay}s (attempt $((attempt + 1))/4)."
+    sleep "$delay"
+  done
+}
+
 echo "==> Building APKs and the App Bundle"
-flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm,android-x64
+flutter_build_retry apk --release --split-per-abi --target-platform android-arm64,android-arm,android-x64
 mkdir -p "$ROOT/dist"
 out=build/app/outputs/flutter-apk
 cp "$out/app-arm64-v8a-release.apk" "$ROOT/dist/JPVMediaToolkit-arm64-v8a.apk"
 cp "$out/app-armeabi-v7a-release.apk" "$ROOT/dist/JPVMediaToolkit-armeabi-v7a.apk"
 cp "$out/app-x86_64-release.apk" "$ROOT/dist/JPVMediaToolkit-x86_64.apk"
-flutter build apk --release --target-platform android-arm64,android-arm,android-x64
+flutter_build_retry apk --release --target-platform android-arm64,android-arm,android-x64
 cp "$out/app-release.apk" "$ROOT/dist/JPVMediaToolkit-universal.apk"
-flutter build appbundle --release --target-platform android-arm64,android-arm,android-x64
+flutter_build_retry appbundle --release --target-platform android-arm64,android-arm,android-x64
 cp build/app/outputs/bundle/release/app-release.aab "$ROOT/dist/JPVMediaToolkit.aab"
 
 echo "==> Checking native libraries inside the APKs"

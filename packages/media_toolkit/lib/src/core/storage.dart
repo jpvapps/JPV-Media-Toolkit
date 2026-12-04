@@ -76,7 +76,7 @@ class JsonFileStore {
 
   Future<void> _write(Object? v) async {
     try {
-      await Future<void>(() => _writeSync(v));
+      _writeSync(v);
     } catch (_) {}
   }
 

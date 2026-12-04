@@ -670,6 +670,7 @@ static void testRepair() {
     for (auto& h : rec2) {
       while (k < origH.size() && origH[k] != h) ++k;
       if (k == origH.size()) {
+        std::fprintf(stderr, "[FRAME DIAGNOSTIC] %s: no ordered original match for recovered luma hash %s\n", tag.c_str(), h.c_str());
         prefix = false;
         break;
       }
@@ -707,6 +708,12 @@ static void testRepair() {
     json r = runJob("repair", {{"input", d}, {"output", o}});
     auto a = frameHashes(o, 1000);
     auto b = frameHashes(fx("av.mp4"), (int)a.size());
+    if (a != b) {
+      size_t mismatch = 0;
+      while (mismatch < a.size() && mismatch < b.size() && a[mismatch] == b[mismatch]) ++mismatch;
+      std::fprintf(stderr, "[FRAME DIAGNOSTIC] truncated MP4: first mismatch at display frame %zu (recovered %zu, expected %zu)\n", mismatch, a.size(), b.size());
+      std::fprintf(stderr, "[FRAME DIAGNOSTIC] repair result: %s\n", r.dump().c_str());
+    }
     CHECK(r.value("ok", false) && a.size() > 300 && a == b, "truncated MP4 salvaged: " + std::to_string(a.size()) + " frames, identical to the original");
   }
   // --- damaged MOV (random bytes inside the media data)
@@ -918,6 +925,33 @@ static void testEncrypted() {
 }
 
 static void testSafety() {
+  // Exact synthetic corrupted MP4 from the CI fuzz failure (seed 20261203,
+  // iteration 180). The child must finish well below the old 120 s hang limit.
+  {
+    const std::string input = fx("regression_case_180_click.mp4");
+    const std::string output = out("regression_case_180_repaired.mkv");
+    const std::string before = sha256File(input);
+    if (before.empty()) {
+      CHECK(false, "known malformed MP4 regression fixture is present");
+    } else {
+      std::fflush(stdout);
+      pid_t child = fork();
+      if (child == 0) {
+        alarm(30);
+        json r = runJob("repair", {{"input", input}, {"output", output}, {"allowReencode", true}});
+        const bool ok = r.value("ok", false);
+        const bool safe = sha256File(input) == before && !fileExists(output + ".part") &&
+                          (ok ? fileExists(output) : !fileExists(output));
+        _exit(safe ? 0 : 1);
+      }
+      int status = 0;
+      const bool finished = child > 0 && waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+      CHECK(finished, "known malformed MP4 repair finishes within 30 seconds, leaves no partial output, preserves input");
+      CHECK(sha256File(input) == before, "known malformed MP4 original checksum unchanged");
+      removeFile(output);
+      removeFile(output + ".part");
+    }
+  }
   // offline: inputs that reference network addresses are never followed.
   // A listening socket on 127.0.0.1 records any connection attempt.
   {

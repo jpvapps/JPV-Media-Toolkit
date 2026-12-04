@@ -34,7 +34,7 @@ std::set<int64_t> damagedVideoPackets(Job& job, const std::string& in, const std
   std::set<int64_t> drop;
   AVFormatContext* ic = nullptr;
   AVDictionary* o = nullptr;
-  av_dict_set(&o, "fflags", "+genpts+igndts+discardcorrupt", 0);
+  av_dict_set(&o, "fflags", "+genpts", 0);
   av_dict_set(&o, "err_detect", "ignore_err", 0);
   av_dict_set(&o, "protocol_whitelist", kLocalProtocols, 0);  // local files only
   if (opts.contains("frameRate")) av_dict_set(&o, "framerate", opts["frameRate"].get<std::string>().c_str(), 0);
@@ -47,6 +47,11 @@ std::set<int64_t> damagedVideoPackets(Job& job, const std::string& in, const std
   }
   const AVCodec* c = avcodec_find_decoder(ic->streams[vIn]->codecpar->codec_id);
   AVCodecContext* d = c ? avcodec_alloc_context3(c) : nullptr;
+  if (d) {
+    d->thread_count = 1;
+    d->flags |= AV_CODEC_FLAG_COPY_OPAQUE;
+    d->err_recognition = AV_EF_BITSTREAM | AV_EF_BUFFER | AV_EF_EXPLODE;
+  }
   if (!d || avcodec_parameters_to_context(d, ic->streams[vIn]->codecpar) < 0 || avcodec_open2(d, c, nullptr) < 0) {
     if (d) avcodec_free_context(&d);
     avformat_close_input(&ic);
@@ -61,7 +66,9 @@ std::set<int64_t> damagedVideoPackets(Job& job, const std::string& in, const std
   double dur = ic->duration > 0 ? ic->duration / (double)AV_TIME_BASE : 0;
   auto drain = [&] {
     while (avcodec_receive_frame(d, fr) >= 0) {
-      int64_t idx = fr->pts;  // packet ordinal (set below)
+      int64_t idx = -1;
+      if (fr->opaque_ref && fr->opaque_ref->size == sizeof(idx))
+        std::memcpy(&idx, fr->opaque_ref->data, sizeof(idx));
       if (idx >= 0 && idx < (int64_t)bad.size()) {
         seen[idx] = true;
         if ((fr->flags & AV_FRAME_FLAG_CORRUPT) || fr->decode_error_flags) bad[idx] = true;
@@ -69,27 +76,28 @@ std::set<int64_t> damagedVideoPackets(Job& job, const std::string& in, const std
       av_frame_unref(fr);
     }
   };
-  while (true) {
+  int consecutiveErrors = 0;
+  while (!job.cancelled()) {
     r = av_read_frame(ic, pk);
     if (r < 0) {
-      if (r == AVERROR_EOF || avio_feof(ic->pb)) break;
+      av_packet_unref(pk);
+      if (r == AVERROR_EOF || !ic->pb || avio_feof(ic->pb) || ++consecutiveErrors >= 16) break;
       continue;
     }
+    consecutiveErrors = 0;
     if (pk->stream_index != vIn) {
       av_packet_unref(pk);
       continue;
     }
-    if (pk->flags & AV_PKT_FLAG_CORRUPT) {  // dropped by the writer anyway
-      av_packet_unref(pk);
-      continue;
-    }
     key.push_back(pk->flags & AV_PKT_FLAG_KEY);
-    bad.push_back(false);
+    bad.push_back((pk->flags & AV_PKT_FLAG_CORRUPT) != 0);
     seen.push_back(false);
     double t = pk->dts != AV_NOPTS_VALUE ? pk->dts * av_q2d(ic->streams[vIn]->time_base) : 0;
-    pk->pts = pk->dts = n;
-    int e = avcodec_send_packet(d, pk);
-    if (e < 0 && e != AVERROR(EAGAIN)) bad[n] = true;
+    av_buffer_unref(&pk->opaque_ref);
+    pk->opaque_ref = av_buffer_alloc(sizeof(n));
+    if (pk->opaque_ref) std::memcpy(pk->opaque_ref->data, &n, sizeof(n));
+    int e = bad[n] || !pk->opaque_ref ? AVERROR_INVALIDDATA : avcodec_send_packet(d, pk);
+    if (e < 0) bad[n] = true;
     av_packet_unref(pk);
     drain();
     ++n;
@@ -98,6 +106,7 @@ std::set<int64_t> damagedVideoPackets(Job& job, const std::string& in, const std
       if (dur > 0) job.setProgress(progBase + progSpan * std::min(1.0, t / dur));
     }
   }
+  const bool dCodecIsInterframe = d->codec_id == AV_CODEC_ID_H264 || d->codec_id == AV_CODEC_ID_HEVC;
   avcodec_send_packet(d, nullptr);
   drain();
   av_packet_free(&pk);
@@ -106,7 +115,7 @@ std::set<int64_t> damagedVideoPackets(Job& job, const std::string& in, const std
   avformat_close_input(&ic);
   // the first decodable keyframe starts the output; pictures never returned are unusable
   for (int64_t i = 0; i < n; ++i)
-    if (!seen[i] && key[i]) bad[i] = true;
+    if (!seen[i] && (key[i] || dCodecIsInterframe)) bad[i] = true;
   for (int64_t i = 0; i < n; ++i) {
     if (!bad[i]) continue;
     int64_t k = i;
@@ -127,7 +136,7 @@ json salvageRemux(Job& job, const std::string& in, const std::string& part, cons
   std::string err;
   std::string force = opts.value("inputFormat", std::string());
   AVDictionary* o = nullptr;
-  av_dict_set(&o, "fflags", "+genpts+igndts+discardcorrupt", 0);
+  av_dict_set(&o, "fflags", "+genpts", 0);
   av_dict_set(&o, "err_detect", "ignore_err", 0);
   av_dict_set(&o, "protocol_whitelist", kLocalProtocols, 0);  // local files only
   if (opts.contains("frameRate")) av_dict_set(&o, "framerate", opts["frameRate"].get<std::string>().c_str(), 0);
@@ -235,13 +244,18 @@ json salvageRemux(Job& job, const std::string& in, const std::string& part, cons
   double dur = ic->duration > 0 ? ic->duration / (double)AV_TIME_BASE : 0;
   double lastProg = 0;
   int64_t n = 0;
+  int consecutiveErrors = 0;
   while (true) {
+    if (job.cancelled()) break;
     r = av_read_frame(ic, pk);
     if (r < 0) {
-      if (r == AVERROR_EOF || avio_feof(ic->pb)) break;
-      if (++readErrors > 1000) break;
+      av_packet_unref(pk);
+      if (r == AVERROR_EOF || !ic->pb || avio_feof(ic->pb)) break;
+      ++readErrors;
+      if (++consecutiveErrors >= 16) break;
       continue;
     }
+    consecutiveErrors = 0;
     if ((++n & 255) == 0) {
       if (job.cancelled()) {
         av_packet_free(&pk);
@@ -261,13 +275,13 @@ json salvageRemux(Job& job, const std::string& in, const std::string& part, cons
       continue;
     }
     AVStream* is = ic->streams[pk->stream_index];
+    if (pk->stream_index == vIn) ++vOrd;
     if (pk->flags & AV_PKT_FLAG_CORRUPT) {
       ++droppedCorrupt;
       if (pk->stream_index == vIn) skipping = true;
       av_packet_unref(pk);
       continue;
     }
-    if (pk->stream_index == vIn) ++vOrd;
     if (pk->stream_index == vIn && dropDamaged && damaged.count(vOrd) && !sawKey) {
       ++droppedBeforeKey;
       av_packet_unref(pk);
@@ -367,6 +381,10 @@ json salvageRemux(Job& job, const std::string& in, const std::string& part, cons
   avio_closep(&oc->pb);
   avformat_free_context(oc);
   avformat_close_input(&ic);
+  if (job.cancelled()) {
+    removeFile(part);
+    throw Cancelled();
+  }
   if (droppedBeforeKey) notes.push_back(std::to_string(droppedBeforeKey) + " video packet(s) before the first keyframe could not be used.");
   if (droppedCorrupt) notes.push_back(std::to_string(droppedCorrupt) + " packet(s) marked as corrupt were removed.");
   if (droppedDamaged) notes.push_back(std::to_string(droppedDamaged) + " damaged video packet(s) were cut out up to the next keyframe (the picture jumps there; nothing was invented).");

@@ -732,6 +732,8 @@ json runReconstruct(Job& job, const json& req) {
     AVCodecContext* d = avcodec_alloc_context3(dc);
     avcodec_parameters_to_context(d, R.v);
     d->thread_count = 1;  // errors must map to the sample that caused them
+    d->flags |= AV_CODEC_FLAG_COPY_OPAQUE;
+    d->err_recognition = AV_EF_BITSTREAM | AV_EF_BUFFER | AV_EF_EXPLODE;
     avcodec_open2(d, dc, nullptr);
     AVPacket* pk = av_packet_alloc();
     AVFrame* fr2 = av_frame_alloc();
@@ -749,16 +751,20 @@ json runReconstruct(Job& job, const json& req) {
         const Sample& sm = samples[idx[i]];
         av_new_packet(pk, (int)sm.size);
         fr.read(sm.off, pk->data, (size_t)sm.size);
-        pk->pts = pk->dts = (int64_t)i;
+        const int64_t ordinal = (int64_t)i;
+        pk->opaque_ref = av_buffer_alloc(sizeof(ordinal));
+        if (pk->opaque_ref) std::memcpy(pk->opaque_ref->data, &ordinal, sizeof(ordinal));
         if (sm.key) pk->flags |= AV_PKT_FLAG_KEY;
-        int e = avcodec_send_packet(d, pk);
-        if (e < 0 && e != AVERROR(EAGAIN)) badOut[i] = true;
+        int e = pk->opaque_ref ? avcodec_send_packet(d, pk) : AVERROR(ENOMEM);
+        if (e < 0) badOut[i] = true;
         av_packet_unref(pk);
       } else {
         avcodec_send_packet(d, nullptr);
       }
       while (avcodec_receive_frame(d, fr2) >= 0) {
-        int64_t k = fr2->pts;
+        int64_t k = -1;
+        if (fr2->opaque_ref && fr2->opaque_ref->size == sizeof(k))
+          std::memcpy(&k, fr2->opaque_ref->data, sizeof(k));
         if (k >= 0 && k < (int64_t)idx.size()) {
           if ((fr2->flags & AV_FRAME_FLAG_CORRUPT) || fr2->decode_error_flags) badOut[k] = true;
           if (!seen[k]) orderOut.push_back(k);
@@ -1050,6 +1056,7 @@ json runReconstruct(Job& job, const json& req) {
     pk->pts = (int64_t)std::llround((rank[i] + delay) * frameDur * 90000);
     pk->duration = (int64_t)std::llround(frameDur * 90000);
     if (samples[i].key) pk->flags |= AV_PKT_FLAG_KEY;
+    av_packet_rescale_ts(pk, AVRational{1, 90000}, vs->time_base);
     double t = i * frameDur;
     writeAudioUpTo(t);
     if (av_interleaved_write_frame(oc, pk) < 0) {
