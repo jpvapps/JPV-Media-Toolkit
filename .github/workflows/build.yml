@@ -133,7 +133,7 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         run: bash scripts/build_ffmpeg_host_lgpl.sh "$PWD/build/ffmpeg-lgpl"
       - name: Repair, reconstruction and encrypted-file tests
-        run: JMT_FFMPEG_PREFIX="$PWD/build/ffmpeg-lgpl" JMT_TEST_GROUPS="repair encrypted" bash scripts/run_native_tests.sh 2>&1 | tee repair-tests.log
+        run: JMT_DEBUG_RECON=1 JMT_FFMPEG_PREFIX="$PWD/build/ffmpeg-lgpl" JMT_TEST_GROUPS="repair encrypted" bash scripts/run_native_tests.sh 2>&1 | tee repair-tests.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

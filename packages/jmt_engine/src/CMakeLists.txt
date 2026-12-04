@@ -83,6 +83,7 @@ if(ANDROID)
 endif()
 
 if(JMT_BUILD_TESTS)
+  target_compile_definitions(jmt_core PUBLIC JMT_TEST_INTERNALS=1)
   add_executable(jmt_tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_main.cpp)
   target_link_libraries(jmt_tests PRIVATE jmt_core)
   add_executable(jmt_fuzz ${CMAKE_CURRENT_SOURCE_DIR}/tests/fuzz_main.cpp)

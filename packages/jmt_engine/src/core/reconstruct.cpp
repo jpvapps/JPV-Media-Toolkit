@@ -86,6 +86,8 @@ struct VideoCfg {
   bool separateColour = false;
   bool spsOk = false, deepOk = false;
   int pocType = 0, log2MaxPocLsb = 4, chromaArrayType = 1;
+  uint32_t picWidthMbs = 0, picHeightMapUnits = 0;
+  bool singleSliceReference = false;
   bool frameMbsOnly = true, deltaPicOrderAlwaysZero = false;
   int tid = 1;  // HEVC temporal id (+1) used by the reference
 };
@@ -108,7 +110,9 @@ bool parseH264Sps(const uint8_t* nal, size_t n, VideoCfg& c) {
   if (profile == 100 || profile == 110 || profile == 122 || profile == 244 || profile == 44 || profile == 83 || profile == 86 || profile == 118 ||
       profile == 128 || profile == 138 || profile == 139 || profile == 134 || profile == 135) {
     uint32_t chroma = b.ue();
+    if (chroma > 3) return false;
     if (chroma == 3) c.separateColour = b.u(1);
+    c.chromaArrayType = c.separateColour ? 0 : (int)chroma;
     b.ue();
     b.ue();
     b.u(1);
@@ -124,7 +128,9 @@ bool parseH264Sps(const uint8_t* nal, size_t n, VideoCfg& c) {
   // the rest of the SPS, for the deep slice-header check
   c.pocType = (int)b.ue();
   if (c.pocType == 0) {
-    c.log2MaxPocLsb = (int)b.ue() + 4;
+    uint32_t l = b.ue();
+    if (!b.ok || l > 12) return true;
+    c.log2MaxPocLsb = (int)l + 4;
   } else if (c.pocType == 1) {
     c.deltaPicOrderAlwaysZero = b.u(1);
     b.se();
@@ -135,8 +141,11 @@ bool parseH264Sps(const uint8_t* nal, size_t n, VideoCfg& c) {
   }
   b.ue();    // max_num_ref_frames
   b.u(1);    // gaps_in_frame_num_value_allowed_flag
-  b.ue();    // pic_width_in_mbs_minus1
-  b.ue();    // pic_height_in_map_units_minus1
+  uint32_t widthMinus1 = b.ue();
+  uint32_t heightMinus1 = b.ue();
+  if (!b.ok || widthMinus1 >= 65536 || heightMinus1 >= 65536) return true;
+  c.picWidthMbs = widthMinus1 + 1;
+  c.picHeightMapUnits = heightMinus1 + 1;
   c.frameMbsOnly = b.u(1);
   c.deepOk = b.ok && c.pocType <= 2;
   return true;
@@ -195,21 +204,61 @@ bool parseAvcC(const uint8_t* d, size_t n, VideoCfg& c) {
   return !c.ppsIds.empty();
 }
 
+// The first VCL NAL identifies a picture. Subsequent slices in the same
+// access unit must describe that same picture (H.264 7.4.1.2.4). In particular,
+// an apparent continuation in interleaved AAC must not become part of it.
+struct PictureId {
+  int frameNum = -1, nalType = 0, refIdc = 0;
+  uint32_t pps = 0, idrPicId = 0, pocLsb = 0;
+  int32_t deltaBottom = 0, delta0 = 0, delta1 = 0;
+  bool field = false, bottom = false, valid = false;
+};
+PictureId pictureId(Bits b, const VideoCfg& c, const PpsInfo& p,
+                    int frameNum, uint32_t pps, int nalType, int refIdc) {
+  PictureId id;
+  id.frameNum = frameNum;
+  id.pps = pps;
+  id.nalType = nalType;
+  id.refIdc = refIdc;
+  if (!c.frameMbsOnly) {
+    id.field = b.u(1);
+    if (id.field) id.bottom = b.u(1);
+  }
+  if (nalType == 5) id.idrPicId = b.ue();
+  if (c.pocType == 0) {
+    id.pocLsb = b.u(c.log2MaxPocLsb);
+    if (p.bottomFieldPicOrder && !id.field) id.deltaBottom = b.se();
+  } else if (c.pocType == 1 && !c.deltaPicOrderAlwaysZero) {
+    id.delta0 = b.se();
+    if (p.bottomFieldPicOrder && !id.field) id.delta1 = b.se();
+  }
+  id.valid = b.ok;
+  return id;
+}
+bool samePicture(const PictureId& a, const PictureId& b) {
+  return a.valid && b.valid && a.frameNum == b.frameNum && a.pps == b.pps &&
+         a.field == b.field && a.bottom == b.bottom &&
+         (a.refIdc == 0) == (b.refIdc == 0) && a.nalType == b.nalType &&
+         a.idrPicId == b.idrPicId && a.pocLsb == b.pocLsb &&
+         a.deltaBottom == b.deltaBottom && a.delta0 == b.delta0 && a.delta1 == b.delta1;
+}
+
 /// Deep H.264 slice-header check (ITU-T H.264 7.3.3): parses everything up
 /// to the slice QP. Random bytes that happen to look like a NAL header fail
 /// it almost always (invalid list modifications, marking operations, QP).
 bool deepSliceOk(Bits& b, const VideoCfg& c, const PpsInfo& p, int nalType, int refIdc, uint32_t sliceType) {
   int st = (int)(sliceType % 5);  // 0 P, 1 B, 2 I, 3 SP, 4 SI
-  if (!c.frameMbsOnly && b.u(1)) b.u(1);  // field_pic_flag, bottom_field_flag
+  bool field = !c.frameMbsOnly && b.u(1);
+  if (field) b.u(1);  // bottom_field_flag
   if (nalType == 5) {
     if (b.ue() > 65535) return false;  // idr_pic_id
   }
   if (c.pocType == 0) {
     b.u(c.log2MaxPocLsb);
-    if (p.bottomFieldPicOrder) b.se();
+    if (p.bottomFieldPicOrder && !field) b.se();
   } else if (c.pocType == 1 && !c.deltaPicOrderAlwaysZero) {
     b.se();
-    if (p.bottomFieldPicOrder) b.se();
+    if (p.bottomFieldPicOrder && !field) b.se();
   }
   if (p.redundantPicCnt && b.ue() > 127) return false;
   if (st == 1) b.u(1);  // direct_spatial_mv_pred_flag
@@ -396,15 +445,31 @@ bool analyseReference(const std::string& path, RefInfo& R, VideoCfg& cfg, std::s
   // which NAL types start samples (read the first 60 samples)
   AVPacket* pk = av_packet_alloc();
   int seen = 0;
+  bool allSingleSlice = !cfg.hevc;
   while (seen < 60 && av_read_frame(f, pk) >= 0) {
     if (pk->stream_index == vs && pk->size > cfg.nalLen) {
       uint8_t h = pk->data[cfg.nalLen];
       R.startTypes.insert(cfg.hevc ? (h >> 1) & 0x3F : h & 0x1F);
       if (cfg.hevc && pk->size > cfg.nalLen + 1) cfg.tid = pk->data[cfg.nalLen + 1] & 7;
+      if (allSingleSlice) {
+        size_t pos = 0, count = 0;
+        const size_t size = (size_t)pk->size;
+        while (pos + (size_t)cfg.nalLen < size) {
+          uint32_t len = 0;
+          for (int k = 0; k < cfg.nalLen; ++k) len = (len << 8) | pk->data[pos + k];
+          pos += cfg.nalLen;
+          if (len == 0 || len > size - pos) break;
+          int type = pk->data[pos] & 31;
+          if (type == 1 || type == 5) ++count;
+          pos += len;
+        }
+        if (pos != size || count != 1) allSingleSlice = false;
+      }
       ++seen;
     }
     av_packet_unref(pk);
   }
+  cfg.singleSliceReference = allSingleSlice && seen >= 30;
   av_packet_free(&pk);
   avformat_close_input(&f);
   return true;
@@ -436,6 +501,8 @@ class Scanner {
   AU parseAU(int64_t p, int64_t limit, bool strict) {
     AU au;
     bool vcl = false;
+    PictureId firstPicture;
+    uint32_t lastMb = 0;
     int nals = 0;
     int64_t q = p;
     while (q + c_.nalLen + 2 <= limit && nals < 600) {
@@ -470,6 +537,8 @@ class Scanner {
       // slice header check for VCL NALs
       bool firstSlice = false;
       int frameNum = -1;
+      uint32_t firstMb = 0;
+      PictureId pic;
       if (isVcl) {
         uint8_t deep[96];
         size_t dn = fr_.read(q + c_.nalLen, deep, std::min<int64_t>((int64_t)sizeof deep, len));
@@ -483,7 +552,7 @@ class Scanner {
           uint32_t pps = b.ue();
           if (!b.ok || !c_.ppsIds.count(pps)) break;
         } else {
-          uint32_t firstMb = b.ue();
+          firstMb = b.ue();
           uint32_t st = b.ue();
           uint32_t pps = b.ue();
           if (!b.ok || st > 9 || !c_.ppsIds.count(pps)) break;
@@ -492,7 +561,13 @@ class Scanner {
           if (c_.spsOk) frameNum = (int)b.u(c_.log2MaxFrameNum);
           if (!b.ok) break;
           auto pit = c_.pps.find(pps);
-          if (c_.deepOk && pit != c_.pps.end() && !deepSliceOk(b, c_, pit->second, type, (nh[0] >> 5) & 3, st)) break;
+          if (c_.deepOk && pit != c_.pps.end()) {
+            pic = pictureId(b, c_, pit->second, frameNum, pps, type, (nh[0] >> 5) & 3);
+            if (!pic.valid || !deepSliceOk(b, c_, pit->second, type, (nh[0] >> 5) & 3, st)) break;
+            const uint64_t maxMbs = (uint64_t)c_.picWidthMbs * c_.picHeightMapUnits *
+                                   (c_.frameMbsOnly || pic.field ? 1 : 2);
+            if (maxMbs && firstMb >= maxMbs) break;
+          }
         }
       }
       if (!payloadClean(q + c_.nalLen + 1, len - 1)) break;
@@ -500,10 +575,20 @@ class Scanner {
       if (nals == 0) {
         if (isVcl && !firstSlice) break;  // an AU cannot start in the middle of a picture
         if (!isVcl && !isStartType) break;
-      } else if (vcl && ((isVcl && firstSlice) || isStartType)) {
+      } else if (vcl && ((isVcl && firstSlice) || isStartType ||
+                          (!c_.hevc && c_.singleSliceReference && !isVcl))) {
         break;  // the next AU starts here
       }
+      if (!c_.hevc && isVcl && vcl) {
+        // A real continuation has the same picture identity and increasing
+        // macroblock addresses (the deep PPS parser excludes slice groups).
+        if (firstPicture.valid && (!samePicture(firstPicture, pic) || firstMb <= lastMb)) break;
+        // A single-slice reference is additional evidence, not a reason to
+        // discard a structurally matching continuation from another recording.
+        if (c_.singleSliceReference && !firstPicture.valid) break;
+      }
       if (isVcl && !vcl) {
+        firstPicture = pic;
         vcl = true;
         bool idr = c_.hevc ? (type >= 16 && type <= 23) : type == 5;
         au.key = idr;
@@ -515,6 +600,7 @@ class Scanner {
           if (!(idr && frameNum == 0) && frameNum != expect) return AU{};
         }
       }
+      if (!c_.hevc && isVcl) lastMb = firstMb;
       ++nals;
       q += c_.nalLen + len;
     }
@@ -599,6 +685,89 @@ struct AudioOut {
 
 }  // namespace
 
+#ifdef JMT_TEST_INTERNALS
+// Regression: append a structurally valid continuation slice from a different
+// picture to a genuine access unit. It must not enlarge the first picture.
+// This models an accidental slice-like sequence in bytes between MP4 samples.
+json testH264ForeignSliceBoundary(const std::string& source, const std::string& scratch) {
+  RefInfo R;
+  VideoCfg cfg;
+  std::string err;
+  if (!analyseReference(source, R, cfg, err) || cfg.hevc)
+    return {{"ok", false}, {"error", "H.264 fixture unavailable: " + err}};
+  AVFormatContext* f = nullptr;
+  if (openInput(source, &f, err) < 0) return {{"ok", false}, {"error", err}};
+  const int vs = av_find_best_stream(f, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
+  AVPacket* pkt = av_packet_alloc();
+  std::vector<uint8_t> first, foreign;
+  if (vs >= 0 && pkt) {
+    while (av_read_frame(f, pkt) >= 0) {
+      if (pkt->stream_index == vs && pkt->size > 0) {
+        if (first.empty()) {
+          first.assign(pkt->data, pkt->data + pkt->size);
+        } else {
+          // Take a non-IDR slice from the next picture, keeping its picture
+          // identity but replacing first_mb_in_slice = ue(0) with ue(1).
+          size_t off = 0, size = (size_t)pkt->size;
+          while (off + (size_t)cfg.nalLen < size) {
+            uint32_t len = 0;
+            for (int j = 0; j < cfg.nalLen; ++j) len = (len << 8) | pkt->data[off + j];
+            off += cfg.nalLen;
+            if (len < 2 || len > size - off) break;
+            const uint8_t* nal = pkt->data + off;
+            if ((nal[0] & 31) == 1) {
+              auto rbsp = toRbsp(nal + 1, len - 1, len - 1);
+              if (!rbsp.empty() && (rbsp[0] & 0x80)) {
+                // Bit sequence 010 is ue(1); copy the remaining RBSP bits.
+                std::vector<uint8_t> shifted(rbsp.size() + 1, 0);
+                shifted[0] = 0x40;
+                size_t dst = 3;
+                for (size_t bit = 1; bit < rbsp.size() * 8; ++bit, ++dst) {
+                  if ((rbsp[bit >> 3] >> (7 - (bit & 7))) & 1)
+                    shifted[dst >> 3] |= (uint8_t)(1u << (7 - (dst & 7)));
+                }
+                foreign.push_back(nal[0]);
+                int zeros = 0;
+                for (uint8_t b : shifted) {
+                  if (zeros >= 2 && b <= 3) { foreign.push_back(3); zeros = 0; }
+                  foreign.push_back(b);
+                  zeros = b == 0 ? zeros + 1 : 0;
+                }
+              }
+              break;
+            }
+            off += len;
+          }
+          av_packet_unref(pkt);
+          break;
+        }
+      }
+      av_packet_unref(pkt);
+    }
+  }
+  av_packet_free(&pkt);
+  avformat_close_input(&f);
+  if (first.empty() || foreign.empty() || foreign.size() > 0xffffffffu)
+    return {{"ok", false}, {"error", "Could not construct the foreign continuation fixture"}};
+  const int64_t expected = (int64_t)first.size();
+  for (int j = cfg.nalLen - 1; j >= 0; --j)
+    first.push_back((uint8_t)(foreign.size() >> (8 * j)));
+  first.insert(first.end(), foreign.begin(), foreign.end());
+  FILE* fp = openFile(scratch, "wb");
+  if (!fp) return {{"ok", false}, {"error", "Cannot write the synthetic fixture"}};
+  const bool written = std::fwrite(first.data(), 1, first.size(), fp) == first.size();
+  std::fclose(fp);
+  if (!written) return {{"ok", false}, {"error", "Cannot write the complete synthetic fixture"}};
+  FileReader reader(scratch);
+  Scanner scanner(reader, cfg, std::max<int64_t>(R.maxSample * 4, 4 << 20));
+  auto au = scanner.parseAU(0, reader.size(), false);
+  auto continuation = scanner.parseAU(expected, reader.size(), false);
+  return {{"ok", au.end == expected && continuation.end < 0},
+          {"expectedEnd", expected}, {"actualEnd", au.end},
+          {"foreignSliceBytes", foreign.size()}};
+}
+#endif
+
 // ------------------------------------------------------------------ reference comparison
 json compareReference(const std::string& damaged, const std::string& reference) {
   json r;
@@ -670,10 +839,10 @@ json runReconstruct(Job& job, const json& req) {
   pos = first;
   bool searched = true;
   double lastProg = 0;
+  const bool dbg = std::getenv("JMT_DEBUG_RECON") != nullptr;
   while (pos < dataEnd) {
     if (job.cancelled()) throw Cancelled();
     auto au = sc.parseAU(pos, dataEnd, sc.havePrev_);
-    static const bool dbg = std::getenv("JMT_DEBUG_RECON") != nullptr;
     if (dbg) std::fprintf(stderr, "at %lld: %s fn=%d key=%d len=%lld\n", (long long)pos, au.end > 0 ? "AU" : "--", au.frameNum, au.key, (long long)(au.end - pos));
     if (au.end > 0) {
       samples.push_back({pos, au.end - pos, au.key, searched, au.ref});
@@ -757,26 +926,38 @@ json runReconstruct(Job& job, const json& req) {
         if (pk->opaque_ref) std::memcpy(pk->opaque_ref->data, &ordinal, sizeof(ordinal));
         if (sm.key) pk->flags |= AV_PKT_FLAG_KEY;
         int e = pk->opaque_ref ? avcodec_send_packet(d, pk) : AVERROR(ENOMEM);
-        if (e < 0) badOut[i] = true;
+        if (e < 0) {
+          badOut[i] = true;
+          if (dbg) std::fprintf(stderr, "[RECON] send error sample=%zu off=%lld size=%lld error=%d\n", idx[i], (long long)sm.off, (long long)sm.size, e);
+        }
         av_packet_unref(pk);
       } else {
         avcodec_send_packet(d, nullptr);
       }
-      while (avcodec_receive_frame(d, fr2) >= 0) {
+      int receiveStatus;
+      while ((receiveStatus = avcodec_receive_frame(d, fr2)) >= 0) {
         int64_t k = -1;
         if (fr2->opaque_ref && fr2->opaque_ref->size == sizeof(k))
           std::memcpy(&k, fr2->opaque_ref->data, sizeof(k));
         if (k >= 0 && k < (int64_t)idx.size()) {
-          if ((fr2->flags & AV_FRAME_FLAG_CORRUPT) || fr2->decode_error_flags) badOut[k] = true;
+          if ((fr2->flags & AV_FRAME_FLAG_CORRUPT) || fr2->decode_error_flags) {
+            badOut[k] = true;
+            if (dbg) std::fprintf(stderr, "[RECON] corrupt decoded picture sample=%zu flags=%d\n", idx[(size_t)k], fr2->decode_error_flags);
+          }
           if (!seen[k]) orderOut.push_back(k);
           seen[k] = true;
         }
         av_frame_unref(fr2);
       }
+      if (dbg && receiveStatus != AVERROR(EAGAIN) && receiveStatus != AVERROR_EOF)
+        std::fprintf(stderr, "[RECON] receive error after sample=%zu error=%d\n", i < idx.size() ? idx[i] : idx.size(), receiveStatus);
       if ((i & 63) == 0) job.setProgress(p0 + (p1 - p0) * i / std::max<size_t>(1, idx.size()));
     }
     for (size_t i = 0; i < idx.size(); ++i)
-      if (!seen[i]) badOut[i] = true;
+      if (!seen[i]) {
+        badOut[i] = true;
+        if (dbg) std::fprintf(stderr, "[RECON] missing decoded picture sample=%zu off=%lld size=%lld\n", idx[i], (long long)samples[idx[i]].off, (long long)samples[idx[i]].size);
+      }
     av_packet_free(&pk);
     av_frame_free(&fr2);
     avcodec_free_context(&d);

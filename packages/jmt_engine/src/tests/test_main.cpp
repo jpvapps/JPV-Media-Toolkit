@@ -649,6 +649,10 @@ static void testRepair() {
               frameHashes(o2, 600) == frameHashes(fx("av.mp4"), 600),
           "verified working copy: copy identical to the original (SHA-256), repair made from the copy, original unchanged");
   }
+  {
+    json r = testH264ForeignSliceBoundary(fx("phone_a.mp4"), out("foreign_slice_regression.bin"));
+    CHECK(r.value("ok", false), "H.264 scanner rejects a foreign continuation slice: " + r.dump());
+  }
   // --- interrupted recording (moov missing), H.264 with B-frames
   auto interrupted = [&](const std::string& src, const std::string& ref, double cut, const std::string& tag) {
     std::string d = out("interrupted_" + tag + ".mp4");

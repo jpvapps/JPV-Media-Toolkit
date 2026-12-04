@@ -29,6 +29,13 @@ collect_diagnostics() {
   if [[ -f "$B/test.log" ]]; then
     grep -F '[FAIL]' "$B/test.log" > "$B/diagnostics/failed-assertions.txt" || true
   fi
+  if [[ "$status" != 0 && -f "$B/diagnostics/failed-assertions.txt" ]] && grep -q 'h264-bframes' "$B/diagnostics/failed-assertions.txt"; then
+    mkdir -p "$B/diagnostics/h264-reproduction"
+    for f in "$FIX/phone_a.mp4" "$FIX/phone_ref.mp4" "$TMPD/interrupted_h264-bframes.mp4" "$TMPD/interrupted_h264-bframes_repaired.mp4"; do
+      [[ ! -f "$f" ]] || cp "$f" "$B/diagnostics/h264-reproduction/" || true
+    done
+    ffmpeg -version > "$B/diagnostics/h264-reproduction/fixture-ffmpeg-version.txt" || true
+  fi
   if [[ -f "$B/fuzz.log" ]]; then
     grep -E 'HANG|CRASH / SANITIZER|ENGINE LEAK|UPSTREAM LEAK|robustness:' "$B/fuzz.log" > "$B/diagnostics/fuzz-summary.txt" || true
   fi

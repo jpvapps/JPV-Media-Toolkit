@@ -54,13 +54,10 @@ android {
         }
     }
 
-    // arm64-v8a is the primary ABI; armeabi-v7a and x86_64 are built as well.
-    // Each ABI links only its own FFmpeg build (no mixing, see BUILD_GUIDE.md).
-    defaultConfig {
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
-    }
+    // Flutter's --target-platform and --split-per-abi control application ABIs.
+    // Do not also set defaultConfig.ndk.abiFilters here: AGP rejects the
+    // combination with ABI splits. The native library plugin retains its
+    // three ABI filters and the packaging script checks every output APK.
 
     packaging {
         jniLibs {

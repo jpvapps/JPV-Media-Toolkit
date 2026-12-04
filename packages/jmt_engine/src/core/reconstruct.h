@@ -17,4 +17,8 @@ json runReconstruct(Job& job, const json& request);
 /// stream layout) - shown before the reconstruction starts.
 json compareReference(const std::string& damaged, const std::string& reference);
 
+#ifdef JMT_TEST_INTERNALS
+json testH264ForeignSliceBoundary(const std::string& source, const std::string& scratch);
+#endif
+
 }  // namespace jmt
