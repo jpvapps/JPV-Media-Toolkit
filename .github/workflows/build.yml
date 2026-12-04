@@ -72,6 +72,7 @@ jobs:
             *.log
             build/native*/report.json
             build/native*/fuzz.log
+            build/native*/diagnostics/
 
   lgpl-codec-audit:
     runs-on: ubuntu-24.04
@@ -137,7 +138,10 @@ jobs:
         if: always()
         with:
           name: test-reports-repair
-          path: '*.log'
+          path: |
+            *.log
+            build/native/report.json
+            build/native/diagnostics/
 
   dart-flutter:
     runs-on: ubuntu-24.04
@@ -203,6 +207,14 @@ jobs:
       - name: Build FFmpeg (LGPL, avfilter, MediaCodec, OpenH264, dav1d, libvpx, LAME, Opus)
         if: steps.cache.outputs.cache-hit != 'true'
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" bash scripts/build_ffmpeg_android.sh build/ffmpeg-android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ffmpeg-android-diagnostics
+          path: |
+            build/ffmpeg-android/build-*/ffmpeg/ffbuild/config.log
+            build/ffmpeg-android/build-*/vpx/config.log
+            build/ffmpeg-android/build-*/vpx/vpx_config.h
       - uses: actions/upload-artifact@v4
         with:
           name: ffmpeg-android

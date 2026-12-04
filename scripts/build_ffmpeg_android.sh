@@ -113,10 +113,14 @@ EOF
     pushd "$BUILD/vpx" >/dev/null
     VPX_EXTRA=()
     [[ "$ABI" == "armeabi-v7a" ]] && VPX_EXTRA+=(--enable-neon)
+    VPX_AS="$CC"
+    if [[ "$ABI" == "x86_64" ]]; then
+      VPX_AS="$(command -v nasm)" || { echo "NASM required for x86_64 libvpx"; exit 1; }
+    fi
     # shellcheck disable=SC2097,SC2098
-    CC="$CC" CXX="$CXX" AR="$TC/bin/llvm-ar" AS="$CC" LD="$CC" STRIP="$TC/bin/llvm-strip" NM="$TC/bin/llvm-nm" \
+    CC="$CC" CXX="$CXX" AR="$TC/bin/llvm-ar" AS="$VPX_AS" LD="$CC" STRIP="$TC/bin/llvm-strip" NM="$TC/bin/llvm-nm" \
       CROSS="" "$SRC/libvpx/configure" --target="$VPX_TARGET" --prefix="$PREFIX" --enable-pic --disable-examples --disable-tools \
-      --disable-docs --disable-unit-tests --disable-install-bins --enable-vp9-highbitdepth --enable-runtime-cpu-detect "${VPX_EXTRA[@]}"
+      --disable-docs --disable-unit-tests --disable-install-bins --enable-vp8 --enable-vp9 --enable-vp8-decoder --enable-vp9-decoder --enable-vp8-encoder --enable-vp9-encoder --enable-vp9-highbitdepth --enable-runtime-cpu-detect "${VPX_EXTRA[@]}"
     make -j"$JOBS" && make install
     popd >/dev/null
   fi
@@ -145,6 +149,16 @@ EOF
     popd >/dev/null
   fi
 
+  # Fail with a specific diagnostic if the installed archive cannot link.
+  cat > "$BUILD/vpx-link-check.c" <<'EOF'
+#include <vpx/vp8dx.h>
+#include <vpx/vp8cx.h>
+int main(void) {
+  return !(vpx_codec_vp8_dx() && vpx_codec_vp9_dx() &&
+           vpx_codec_vp8_cx() && vpx_codec_vp9_cx());
+}
+EOF
+  "$CC" -I"$PREFIX/include" "$BUILD/vpx-link-check.c" "$PREFIX/lib/libvpx.a" -lm -o "$BUILD/vpx-link-check"
   # ---- FFmpeg (shared, LGPL)
   rm -rf "$BUILD/ffmpeg" && mkdir -p "$BUILD/ffmpeg"
   pushd "$BUILD/ffmpeg" >/dev/null
@@ -156,7 +170,7 @@ EOF
     --target-os=android --arch="$FF_ARCH" --cpu="$CPU" --enable-cross-compile \
     --cc="$CC" --cxx="$CXX" --ar="$TC/bin/llvm-ar" --nm="$TC/bin/llvm-nm" --ranlib="$TC/bin/llvm-ranlib" --strip="$TC/bin/llvm-strip" \
     --sysroot="$SYSROOT" --pkg-config=pkg-config --pkg-config-flags=--static \
-    --extra-cflags="-I$PREFIX/include -fPIC -O2" --extra-ldflags="-L$PREFIX/lib $LDFLAGS_ALIGN" \
+    --extra-cflags="-I$PREFIX/include -fPIC -O2" --extra-ldflags="-L$PREFIX/lib $LDFLAGS_ALIGN" --extra-libs="-lm" \
     --enable-shared --disable-static --enable-pic \
     --disable-programs --disable-doc --disable-avdevice --disable-network \
     --disable-vulkan --disable-debug \

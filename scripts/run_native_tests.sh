@@ -17,6 +17,24 @@ FFP="${JMT_FFMPEG_PREFIX:?set JMT_FFMPEG_PREFIX to the LGPL FFmpeg build (script
 B="$ROOT/build/native${MODE:+-${MODE#--}}"
 FIX="$ROOT/build/fixtures"
 TMPD="$(mktemp -d)"
+# Preserve test evidence even when an assertion or sanitizer run fails.
+collect_diagnostics() {
+  local status=$?
+  trap - EXIT
+  mkdir -p "$B/diagnostics"
+  if [[ -f "$TMPD/report.json" ]]; then
+    cp "$TMPD/report.json" "$B/report.json" || true
+  fi
+  find "$TMPD" -maxdepth 1 -type f -name 'case_*' -exec cp {} "$B/diagnostics/" \; || true
+  if [[ -f "$B/test.log" ]]; then
+    grep -F '[FAIL]' "$B/test.log" > "$B/diagnostics/failed-assertions.txt" || true
+  fi
+  if [[ -f "$B/fuzz.log" ]]; then
+    grep -E 'HANG|CRASH / SANITIZER|ENGINE LEAK|UPSTREAM LEAK|robustness:' "$B/fuzz.log" > "$B/diagnostics/fuzz-summary.txt" || true
+  fi
+  exit "$status"
+}
+trap collect_diagnostics EXIT
 export PKG_CONFIG_PATH="$FFP/lib/pkgconfig" LD_LIBRARY_PATH="$FFP/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 FLAGS=(-DCMAKE_BUILD_TYPE=Release)
 if [[ "$MODE" == "--asan" ]]; then
@@ -33,8 +51,10 @@ FIX_ARGS=()
 bash "$ROOT/scripts/make_fixtures.sh" "$FIX" "${FIX_ARGS[@]}"
 case "$MODE" in
   --asan)
-    "$B/jmt_fuzz" --fixtures "$FIX" --tmp "$TMPD" --iterations "${JMT_FUZZ_ITERATIONS:-300}" --seed "${JMT_FUZZ_SEED:-20261203}" 2>&1 | tee "$B/fuzz.log"
+    fuzz_status=0
+    "$B/jmt_fuzz" --fixtures "$FIX" --tmp "$TMPD" --iterations "${JMT_FUZZ_ITERATIONS:-300}" --seed "${JMT_FUZZ_SEED:-20261203}" 2>&1 | tee "$B/fuzz.log" || fuzz_status=$?
     "$B/jmt_tests" --fixtures "$FIX" --tmp "$TMPD" --group safety 2>&1 | tee "$B/test.log"
+    if [[ "$fuzz_status" != 0 ]]; then exit "$fuzz_status"; fi
     ;;
   --long)
     "$B/jmt_tests" --fixtures "$FIX" --tmp "$TMPD" --group compress-long --long 2>&1 | tee "$B/test.log"

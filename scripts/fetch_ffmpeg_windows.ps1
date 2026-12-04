@@ -2,8 +2,7 @@
 # GitHub releases) into third_party\ffmpeg-win64 and prints the folder.
 # The engine links against it and the DLLs are bundled with the app.
 # Adapted from JPV Video Editor 1.1.0 (same source, checksum pinning and GPL
-# refusal). Default: the FFmpeg 8.0 release branch, the version the engine is
-# developed and tested against (JPV Video Editor 1.1.0 uses BtbN "master";
+# refusal). Default: the FFmpeg 8.1 release branch (Windows compatibility to be tested) (JPV Video Editor 1.1.0 uses BtbN "master";
 # align both before they share one process in Super Media Player - see
 # INTEGRATION_GUIDE.md). BtbN's LGPL builds include OpenH264, libvpx, dav1d,
 # aom, SVT-AV1, LAME and Opus, plus NVENC / QSV / AMF / Media Foundation.
@@ -15,11 +14,11 @@
 # licenses\ffmpeg-buildconf.txt.
 param([string]$Dest = (Join-Path $PSScriptRoot '..\third_party\ffmpeg-win64'),
       [string]$Tag = $(if ($env:JMT_FFMPEG_WIN_TAG) { $env:JMT_FFMPEG_WIN_TAG } else { 'latest' }),
-      [string]$Asset = $(if ($env:JMT_FFMPEG_WIN_ASSET) { $env:JMT_FFMPEG_WIN_ASSET } else { 'ffmpeg-n8.0-latest-win64-lgpl-shared-8.0.zip' }),
+      [string]$Asset = $(if ($env:JMT_FFMPEG_WIN_ASSET) { $env:JMT_FFMPEG_WIN_ASSET } else { 'ffmpeg-n8.1-latest-win64-lgpl-shared-8.1.zip' }),
       [string]$Sha256 = $env:JMT_FFMPEG_WIN_SHA256)
 $ErrorActionPreference = 'Stop'
 if (Test-Path (Join-Path $Dest 'include\libavcodec\avcodec.h')) { Write-Output (Resolve-Path $Dest).Path; return }
-$url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/$Tag/$Asset"
+$url = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/$Tag/$Asset"
 $zip = Join-Path $env:TEMP $Asset
 Write-Host "Downloading $url"
 Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing

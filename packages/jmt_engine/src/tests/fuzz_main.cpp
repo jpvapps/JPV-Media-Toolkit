@@ -194,16 +194,25 @@ static void waitJob(Job& j) {
 
 /// Every entry point on one (mutated) file.
 static void exercise(const std::string& p, const std::string& fx, const std::string& seed, const std::string& tmp, int it) {
+  std::fprintf(stderr, "fuzz %d stage: identify\n", it);
   identifyFile(p);
+  std::fprintf(stderr, "fuzz %d stage: inspect\n", it);
   inspectMedia(p, true);
+  std::fprintf(stderr, "fuzz %d stage: mp4\n", it);
   mp4Report(parseMp4(p, true));
+  std::fprintf(stderr, "fuzz %d stage: obfuscation\n", it);
   detectXorObfuscation(p);
+  std::fprintf(stderr, "fuzz %d stage: strings\n", it);
   readableStrings(p, 0, 1 << 20, 4, 50);
+  std::fprintf(stderr, "fuzz %d stage: recommend\n", it);
   recommendStrategy(p);
+  std::fprintf(stderr, "fuzz %d stage: health\n", it);
   healthAnalysis(p, it % 4 != 0, nullptr, 0, 0);
   std::vector<uint8_t> rgba;
   int w = 0, h = 0;
+  std::fprintf(stderr, "fuzz %d stage: frame\n", it);
   frameRGBA(p, 0.5, 160, 90, rgba, w, h, true);
+  std::fprintf(stderr, "fuzz %d stage: known-pair\n", it);
   analyzeKnownPair(fx + "/" + seed, p);
   // repairs (write into tmp; must fail cleanly or produce a validated file)
   Job j("repair", [&](Job& jb) {
@@ -212,6 +221,7 @@ static void exercise(const std::string& p, const std::string& fx, const std::str
     removeFile(o);
     return r;
   });
+  std::fprintf(stderr, "fuzz %d stage: repair\n", it);
   j.start();
   waitJob(j);
   if (seed.find(".mp4") != std::string::npos && it % 4 == 1) {
@@ -221,6 +231,7 @@ static void exercise(const std::string& p, const std::string& fx, const std::str
       removeFile(o);
       return r;
     });
+  std::fprintf(stderr, "fuzz %d stage: reconstruct\n", it);
     j2.start();
     waitJob(j2);
   }

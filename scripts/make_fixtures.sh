@@ -5,6 +5,7 @@
 # none of it is a real dance recording.
 #   bash scripts/make_fixtures.sh <dir> [--long]     (--long adds the 30-minute high-motion fixture)
 set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 D="${1:?usage: make_fixtures.sh <dir> [--long]}"
 LONG="${2:-}"
 mkdir -p "$D"
@@ -47,7 +48,6 @@ $FF -f lavfi -i "color=c=orange:s=300x300:d=1" -frames:v 1 cover.jpg
 
 # --- recordings "from the same phone" (same encoder settings), index ('moov')
 # moved to the END of the file like phones and cameras write it
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 moov_end() { python3 "$HERE/moov_to_end.py" "$1" "$1.tmp" && mv "$1.tmp" "$1"; }
 rec() { # $1 out $2 seconds $3 seed-ish pattern $4 extra x264 opts
   $FF -f lavfi -i "$(motion "$2" 1280 720 30),hue=s=$3" -f lavfi -i "$(music "$2")" -c:v libx264 -preset veryfast -profile:v high -crf 24 -g 30 $4 -c:a aac -b:a 128k "$1"
